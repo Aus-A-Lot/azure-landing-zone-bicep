@@ -12,6 +12,9 @@ param hubAddressPrefix string
 @description('Address range that covers every spoke.')
 param spokeAddressRange string
 
+@description('Name of the admin account on the Linux gateway.')
+param gatewayAdminUsername string
+
 @description('Public half of the SSH key for the Linux gateway.')
 param gatewayPublicKey string
 
@@ -55,6 +58,7 @@ module linuxGateway './modules/linux-gateway.bicep' = {
     subnetId: hub.outputs.linuxGatewaySubnetId
     privateIpAddress: hub.outputs.linuxGatewayIp
     spokeAddressRange: spokeAddressRange
+    adminUsername: gatewayAdminUsername
     adminPublicKey: gatewayPublicKey
     tags: tags
   }

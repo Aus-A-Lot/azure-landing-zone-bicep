@@ -19,6 +19,9 @@ param spokeAddressRange string
 @description('VM size.')
 param vmSize string = 'Standard_B2ts_v2'
 
+@description('Name of the admin account on the VM.')
+param adminUsername string
+
 @description('Public half of the admin SSH key.')
 param adminPublicKey string
 
@@ -26,7 +29,6 @@ param adminPublicKey string
 param tags object
 
 var suffix = 'gateway-${environmentName}-${location}-001'
-var adminUsername = 'azureadmin'
 var firewallRules = replace(loadTextContent('../gateway/nftables.conf'), '__SPOKE_RANGE__', spokeAddressRange)
 var cloudInit = replace(loadTextContent('../gateway/cloud-init.yaml'), '__NFTABLES_CONF__', base64(firewallRules))
 
