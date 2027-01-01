@@ -12,7 +12,7 @@ root_group='mg-seallamas'
 
 usage() {
   echo "Usage: $0 preview|deploy <part> [<part> ...]" >&2
-  echo "Parts: management-groups policy logging connectivity orders-dev orders-test orders-prod payroll-dev" >&2
+  echo "Parts: management-groups pipeline-identities policy logging connectivity orders-dev orders-test orders-prod payroll-dev" >&2
   exit 2
 }
 
@@ -25,7 +25,7 @@ cd "$(dirname "$0")/.."
 
 for part in "$@"; do
   case $part in
-    management-groups | policy)
+    management-groups | pipeline-identities | policy)
       target=(mg)
       where=(--management-group-id "$root_group" --location "$location")
       params="platform/$part/main.bicepparam"

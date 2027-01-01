@@ -6,6 +6,7 @@ param storageSku = 'Standard_LRS'
 param developersGroupId = readEnvironmentVariable('ORDERS_DEVELOPERS_GROUP_ID')
 param developersRole = 'Reader'
 param addressPrefix = '10.1.1.0/24'
+param hubSubscriptionId = readEnvironmentVariable('PLATFORM_SUBSCRIPTION_ID')
 param hubResourceGroupName = 'rg-hub-prod-eastus2-001'
 param hubVnetName = 'vnet-hub-prod-eastus2-001'
 param outboundGatewayIp = '10.0.0.196'

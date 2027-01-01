@@ -91,6 +91,7 @@ All spokes come out of `10.1.0.0/16`, so the next one would be `10.1.3.0/24`. Th
 | --- | --- | --- |
 | `platform/management-groups` | Management group | Builds the tree above |
 | `platform/policy` | Management group | Keeps resources in approved regions, copies a missing `owner` tag from the resource group |
+| `platform/pipeline-identities` | Management group | The managed identities GitHub signs in with, and what each one can do |
 | `platform/logging` | Subscription | Log Analytics workspace with a daily ingestion cap |
 | `platform/connectivity` | Subscription | Hub network, the Linux gateway and the private DNS zones every spoke shares |
 | `modules` | Used by the others | Spoke network and private endpoint, written so any team can use them |
@@ -104,6 +105,16 @@ All spokes come out of `10.1.0.0/16`, so the next one would be `10.1.3.0/24`. Th
 **Developers lose write access after dev.** The orders team is Contributor in dev and Reader in test and prod. It slows down a quick portal fix in prod, which is the point.
 
 **The app has no keys to leak.** Shared key access is off on the storage account. The app signs in with a managed identity that can reach its own storage account and read secrets from its own vault.
+
+**The pipeline has no password either.** It signs in with OIDC. GitHub gives each run a short-lived token, and Azure only accepts it from this repo and the right environment. Each environment has its own managed identity, so the dev one has no rights in the prod subscription:
+
+| Identity | Access |
+| --- | --- |
+| `preview` | Read-only, for what-if on pull requests |
+| `platform` | Everything under SeaLlamas, behind an approval |
+| `dev`, `test`, `prod` | Its own subscription, plus just enough to connect to the hub |
+
+I used managed identities over app registrations because they can live in Bicep with everything else, and nobody can add a password to one later. The one thing the pipeline can't do is create its own sign-in, so an admin deploys that part by hand.
 
 **Storage and Key Vault have no public access.** The only way in is a private endpoint, and only the app subnet can reach those, on 443. The cost is convenience: you can't browse the data from a laptop until there's a VPN or Bastion in place.
 
@@ -139,6 +150,7 @@ Everything goes through one script. `preview` shows what would change, and `depl
 ```bash
 az account show
 
+export PLATFORM_SUBSCRIPTION_ID=$(az account show --query id --output tsv)
 export GATEWAY_SSH_PUBLIC_KEY="$(cat ~/.ssh/id_ed25519.pub)"
 export ORDERS_DEVELOPERS_GROUP_ID=$(az ad group show --group sg-orders-developers --query id --output tsv)
 
@@ -148,13 +160,13 @@ export ORDERS_DEVELOPERS_GROUP_ID=$(az ad group show --group sg-orders-developer
 
 Then do the same for `policy`, `logging`, `connectivity` and `orders-dev`, in that order.
 
-Deploy connectivity before orders, because orders connects to the hub and uses its DNS zones. If the hub is in a different subscription, set `hubSubscriptionId`. Whoever deploys orders also needs rights on the hub to add the peering and DNS links.
+Deploy connectivity before orders, because orders connects to the hub and uses its DNS zones. `PLATFORM_SUBSCRIPTION_ID` tells it which subscription the hub is in. Whoever deploys orders also needs rights on the hub to add the peering and DNS links.
 
 The group ID and SSH key come from environment variables so they never end up in the repo.
 
 GitHub Actions compiles every template and parameter file on each pull request, and checks the gateway's firewall rules for syntax errors. That check never signs in to Azure.
 
-There's also a pipeline that previews changes on a pull request and deploys them after a merge, from dev to test to prod with approvals. It signs in without a stored password. It's switched off here because this repo isn't connected to a tenant. [docs/pipeline.md](docs/pipeline.md) covers how it works and how to turn it on.
+There's also a pipeline that previews changes on a pull request and deploys them after a merge, from dev to test to prod with approvals. It's switched off here because this repo isn't connected to a tenant. [docs/pipeline.md](docs/pipeline.md) covers how it works and how to turn it on.
 
 ## What's missing
 
