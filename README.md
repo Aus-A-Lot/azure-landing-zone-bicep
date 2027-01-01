@@ -202,4 +202,3 @@ There's also a pipeline that previews changes on a pull request and deploys them
 - **Gateway and network logs.** The Linux gateway keeps its logs on the VM, and there are no virtual network flow logs yet.
 - **Alerts.** The logs are collected, but nothing tells anyone when something looks wrong.
 - **Subscription placement.** Moving subscriptions into the right management group is still a manual step.
-- **A real pipeline run.** The pipeline is written, but it hasn't been run against Azure.
