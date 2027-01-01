@@ -29,7 +29,7 @@ param keyVaultRecoveryDays int
 @description('Address range for the orders network in this environment.')
 param addressPrefix string
 
-@description('Subscription the hub is in. Defaults to the one you are deploying to.')
+@description('Subscription the hub and the log workspace are in. Defaults to the one you are deploying to.')
 param hubSubscriptionId string = subscription().subscriptionId
 
 @description('Resource group the hub is in.')
@@ -37,6 +37,12 @@ param hubResourceGroupName string
 
 @description('Name of the hub network.')
 param hubVnetName string
+
+@description('Resource group the log workspace is in.')
+param logResourceGroupName string
+
+@description('Name of the log workspace.')
+param logWorkspaceName string
 
 @description('Private address of the hub gateway that handles internet traffic.')
 param outboundGatewayIp string
@@ -60,6 +66,11 @@ resource hubRg 'Microsoft.Resources/resourceGroups@2025-04-01' existing = {
 resource hub 'Microsoft.Network/virtualNetworks@2024-10-01' existing = {
   scope: hubRg
   name: hubVnetName
+}
+
+resource logWorkspace 'Microsoft.OperationalInsights/workspaces@2023-09-01' existing = {
+  scope: resourceGroup(hubSubscriptionId, logResourceGroupName)
+  name: logWorkspaceName
 }
 
 resource blobZone 'Microsoft.Network/privateDnsZones@2024-06-01' existing = {
@@ -93,6 +104,7 @@ module storage './modules/storage.bicep' = {
     location: location
     environmentName: environmentName
     storageSku: storageSku
+    logWorkspaceId: logWorkspace.id
     tags: tags
   }
 }
@@ -112,6 +124,7 @@ module keyVault './modules/key-vault.bicep' = {
     environmentName: environmentName
     purgeProtection: keyVaultPurgeProtection
     recoveryDays: keyVaultRecoveryDays
+    logWorkspaceId: logWorkspace.id
     principalId: appIdentity.outputs.principalId
     tags: tags
   }

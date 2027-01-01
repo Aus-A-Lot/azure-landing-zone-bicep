@@ -92,7 +92,7 @@ All spokes come out of `10.1.0.0/16`, so the next one would be `10.1.3.0/24`. Th
 | `platform/management-groups` | Management group | Builds the tree above |
 | `platform/policy` | Management group | Keeps resources in approved regions. Copies a missing `owner` tag from the resource group, using a custom policy |
 | `platform/pipeline-identities` | Management group | The managed identities GitHub signs in with, and what each one can do |
-| `platform/logging` | Subscription | Log Analytics workspace with a daily ingestion cap |
+| `platform/logging` | Subscription | Central Log Analytics workspace with a daily ingestion cap, and the activity log from every subscription |
 | `platform/connectivity` | Subscription | Hub network, the Linux gateway and the private DNS zones every spoke shares |
 | `modules` | Used by the others | Spoke network and private endpoint, written so any team can use them |
 | `workloads/orders` | Subscription | Storage, Key Vault, a managed identity, its own spoke and access for the dev team |
@@ -108,6 +108,7 @@ These are the rules I hold this environment to, and the ones I'd bring to a team
 | No stored passwords | Managed identities for the app, OIDC for the pipeline, and shared keys turned off on storage |
 | Private by default | No public access to storage or Key Vault, and outbound traffic is limited to web ports |
 | Policy at the top | Region and tag rules are set once at the SeaLlamas level, and everything below inherits them |
+| One audit trail | Activity, Key Vault and storage logs all go to a central workspace outside the workload's subscription |
 | Separate environments | Dev, test and prod each have their own network, identity and parameter file |
 | Everything in code | No settings that only exist in the portal. One script deploys it, from a laptop or the pipeline |
 | Small, reviewed changes | One pull request per change, saying what it does, what to watch for and what was tested |
@@ -156,6 +157,14 @@ Swapping it later is a small change. Azure Firewall's subnet is already reserved
 
 **The tag policy can only touch tags.** It needs an identity, because it changes resources instead of just checking them. Microsoft's built-in version asks for Contributor, which is a lot of access for copying a tag. If that identity were ever misused, it could change or delete almost anything. Built-in policies can't be edited, so this is my own copy of the same rule, and its identity has Tag Contributor. The cost is that I have to keep it up to date, where Microsoft would do that for theirs.
 
+**Logs go to one place, and it isn't the workload's.** The workspace sits in the platform subscription, so an app team can't delete the record of what happened. It collects:
+
+- The activity log from every subscription: who changed what
+- Key Vault audit logs: who read or changed a secret, and who was refused
+- Blob storage audit logs: who read, wrote or deleted a file
+
+I left out performance metrics. Azure keeps those for free anyway, and they'd eat into the daily cap.
+
 **Logs stop at 1 GB a day.** That's a cost guardrail, and it suits a small environment. The catch is that once you hit the cap you stop collecting, so a real production workspace should have a higher number and an alert before it gets there.
 
 ## Deploying it
@@ -167,7 +176,8 @@ Everything goes through one script. `preview` shows what would change, and `depl
 ```bash
 az account show
 
-export PLATFORM_SUBSCRIPTION_ID=$(az account show --query id --output tsv)
+# One subscription each. For a quick test they can all be the same one.
+export PLATFORM_SUBSCRIPTION_ID=... DEV_SUBSCRIPTION_ID=... TEST_SUBSCRIPTION_ID=... PROD_SUBSCRIPTION_ID=...
 export GATEWAY_SSH_PUBLIC_KEY="$(cat ~/.ssh/id_ed25519.pub)"
 export ORDERS_DEVELOPERS_GROUP_ID=$(az ad group show --group sg-orders-developers --query id --output tsv)
 
@@ -177,7 +187,7 @@ export ORDERS_DEVELOPERS_GROUP_ID=$(az ad group show --group sg-orders-developer
 
 Then do the same for `policy`, `logging`, `connectivity` and `orders-dev`, in that order.
 
-Deploy connectivity before orders, because orders connects to the hub and uses its DNS zones. `PLATFORM_SUBSCRIPTION_ID` tells it which subscription the hub is in. Whoever deploys orders also needs rights on the hub to add the peering and DNS links.
+Orders goes last because it connects to the hub, uses its DNS zones and sends logs to the workspace. `PLATFORM_SUBSCRIPTION_ID` tells it where those are. Whoever deploys orders needs rights there to add the peering, the DNS links and the log settings.
 
 The group ID and SSH key come from environment variables so they never end up in the repo.
 
@@ -189,6 +199,7 @@ There's also a pipeline that previews changes on a pull request and deploys them
 
 - **VPN and Bastion.** The hub has room for them, but there's no private way in for admins yet. Until then, the gateway is managed with Azure's Run Command.
 - **A second gateway.** One VM is a single point of failure. Two behind an internal load balancer would fix that.
-- **Diagnostic settings.** The workspace exists, but nothing sends logs to it yet.
+- **Gateway and network logs.** The Linux gateway keeps its logs on the VM, and there are no virtual network flow logs yet.
+- **Alerts.** The logs are collected, but nothing tells anyone when something looks wrong.
 - **Subscription placement.** Moving subscriptions into the right management group is still a manual step.
 - **A real pipeline run.** The pipeline is written, but it hasn't been run against Azure.
