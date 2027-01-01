@@ -20,11 +20,47 @@ param developersGroupId string
 @description('Role the developers get in this environment.')
 param developersRole string
 
+@description('Address range for the orders network in this environment.')
+param addressPrefix string
+
+@description('Subscription the hub is in. Defaults to the one you are deploying to.')
+param hubSubscriptionId string = subscription().subscriptionId
+
+@description('Resource group the hub is in.')
+param hubResourceGroupName string
+
+@description('Name of the hub network.')
+param hubVnetName string
+
 var tags = {
   environment: environmentName
   workload: 'orders'
   owner: 'orders-team'
   managedBy: 'bicep'
+}
+
+var blobZoneName = 'privatelink.blob.${environment().suffixes.storage}'
+var vaultZoneName = 'privatelink.vaultcore.azure.net'
+
+// The hub and its DNS zones belong to the network team. Deploy platform/connectivity first.
+resource hubRg 'Microsoft.Resources/resourceGroups@2025-04-01' existing = {
+  scope: subscription(hubSubscriptionId)
+  name: hubResourceGroupName
+}
+
+resource hub 'Microsoft.Network/virtualNetworks@2024-10-01' existing = {
+  scope: hubRg
+  name: hubVnetName
+}
+
+resource blobZone 'Microsoft.Network/privateDnsZones@2024-06-01' existing = {
+  scope: hubRg
+  name: blobZoneName
+}
+
+resource vaultZone 'Microsoft.Network/privateDnsZones@2024-06-01' existing = {
+  scope: hubRg
+  name: vaultZoneName
 }
 
 resource ordersRg 'Microsoft.Resources/resourceGroups@2025-04-01' = {
@@ -66,6 +102,57 @@ module keyVault './modules/key-vault.bicep' = {
     location: location
     environmentName: environmentName
     principalId: appIdentity.outputs.principalId
+    tags: tags
+  }
+}
+
+module network '../../modules/spoke-network.bicep' = {
+  scope: ordersRg
+  params: {
+    workloadName: 'orders'
+    environmentName: environmentName
+    location: location
+    addressPrefix: addressPrefix
+    hubVnetId: hub.id
+    tags: tags
+  }
+}
+
+module hubConnection '../../platform/connectivity/modules/connect-spoke.bicep' = {
+  scope: hubRg
+  params: {
+    hubVnetName: hubVnetName
+    spokeVnetName: network.outputs.name
+    spokeVnetId: network.outputs.id
+    privateDnsZoneNames: [
+      blobZoneName
+      vaultZoneName
+    ]
+  }
+}
+
+module storageEndpoint '../../modules/private-endpoint.bicep' = {
+  scope: ordersRg
+  params: {
+    endpointName: 'pe-orders-blob-${environmentName}-${location}-001'
+    location: location
+    subnetId: network.outputs.privateEndpointSubnetId
+    targetId: storage.outputs.id
+    groupId: 'blob'
+    privateDnsZoneId: blobZone.id
+    tags: tags
+  }
+}
+
+module keyVaultEndpoint '../../modules/private-endpoint.bicep' = {
+  scope: ordersRg
+  params: {
+    endpointName: 'pe-orders-vault-${environmentName}-${location}-001'
+    location: location
+    subnetId: network.outputs.privateEndpointSubnetId
+    targetId: keyVault.outputs.id
+    groupId: 'vault'
+    privateDnsZoneId: vaultZone.id
     tags: tags
   }
 }
