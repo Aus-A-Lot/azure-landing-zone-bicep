@@ -12,8 +12,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      # Placeholder so the parameter files compile. Not a real group.
+      # Placeholders so the parameter files compile. Not a real group or key.
       ORDERS_DEVELOPERS_GROUP_ID: 00000000-0000-0000-0000-000000000000
+      GATEWAY_SSH_PUBLIC_KEY: ssh-ed25519 placeholder
     steps:
       - uses: actions/checkout@v4
 
@@ -34,3 +35,9 @@ jobs:
             echo "$f"
             az bicep build-params --file "$f" --stdout > /dev/null || exit 1
           done
+
+      - name: Check the gateway's firewall rules
+        run: |
+          sudo apt-get install -y -qq nftables > /dev/null
+          sed 's|__SPOKE_RANGE__|10.1.0.0/16|' platform/connectivity/gateway/nftables.conf > /tmp/nftables.conf
+          sudo nft --check --file /tmp/nftables.conf

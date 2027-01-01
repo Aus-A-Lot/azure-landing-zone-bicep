@@ -1,0 +1,19 @@
+#cloud-config
+# Runs once, the first time the gateway boots.
+
+packages:
+  - nftables
+
+write_files:
+  - path: /etc/sysctl.d/99-gateway.conf
+    content: |
+      net.ipv4.ip_forward = 1
+  - path: /etc/nftables.conf
+    encoding: b64
+    permissions: '0755'
+    content: __NFTABLES_CONF__
+
+runcmd:
+  - sysctl --system
+  - systemctl enable nftables
+  - systemctl restart nftables
