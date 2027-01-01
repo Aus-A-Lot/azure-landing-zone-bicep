@@ -27,6 +27,7 @@ Corp is for internal apps, Online is for anything facing the internet. This is c
 ```mermaid
 flowchart LR
     subgraph hub[Hub 10.0.0.0/22]
+        gw[Linux gateway]
         reserved[Space for firewall, VPN and Bastion]
         dns[Private DNS zones]
     end
@@ -34,6 +35,7 @@ flowchart LR
         app[App subnet] -->|443 only| pe[Private endpoints]
     end
     hub <-->|peering| spoke
+    app -->|80 and 443| gw --> net[Internet]
     pe --> st[Storage]
     pe --> kv[Key Vault]
 ```
@@ -54,7 +56,7 @@ Each workload gets its own block inside `10.0.0.0/8`, so nothing overlaps when a
 | `platform/management-groups` | Management group | Builds the tree above |
 | `platform/policy` | Management group | Keeps resources in approved regions, copies a missing `owner` tag from the resource group |
 | `platform/logging` | Subscription | Log Analytics workspace with a daily ingestion cap |
-| `platform/connectivity` | Subscription | Hub network and the private DNS zones every spoke shares |
+| `platform/connectivity` | Subscription | Hub network, the Linux gateway and the private DNS zones every spoke shares |
 | `modules` | Used by the others | Spoke network and private endpoint, written so any team can use them |
 | `workloads/orders` | Subscription | Storage, Key Vault, a managed identity, its own spoke and access for the dev team |
 | `workloads/payroll` | Subscription | Only a resource group so far. It shows where a second team would start |
@@ -71,9 +73,20 @@ Each workload gets its own block inside `10.0.0.0/8`, so nothing overlaps when a
 
 **DNS zones live in the hub, not in each workload.** If every team made its own copy of the same private zone, they'd end up with different answers for the same kind of name. One set, owned by the network team, avoids that.
 
-**Spokes can't talk to each other.** Peering doesn't pass traffic through the hub by itself, so dev can't reach prod even though both connect to the same hub. That holds until someone adds a firewall and routes, and then the firewall rules have to do that job.
+**Spokes can't talk to each other.** Dev can't reach prod even though both connect to the same hub. Peering doesn't pass traffic between spokes by itself, and the gateway drops anything headed for a private address.
 
-**There's no firewall yet.** Azure Firewall bills by the hour whether or not anything uses it, which is hard to justify with one small app. Its subnet is reserved so it can go in without re-addressing. Until then the app subnet has no route out to the internet.
+**A small Linux VM stands in for Azure Firewall.** In an enterprise environment I'd use Azure Firewall. This is a proof of concept on a home lab budget, and the cheapest Azure Firewall tier lists at just under $300 a month before data. The VM is about $8, plus a disk and a public IP (US East list prices, January 2027). I already build small Linux gateways on my own network, so this is the same idea moved into Azure.
+
+It does the same basic job. Each spoke sends its internet traffic to the hub, and the gateway lets web traffic out on 80 and 443 and drops the rest. What you give up is most of what you pay Azure Firewall for:
+
+| | Linux gateway | Azure Firewall |
+| --- | --- | --- |
+| If it goes down | Spokes lose internet until it's back | Built-in high availability |
+| Patching | Mine to look after | Microsoft's |
+| Rules | A text file, by IP and port | Managed policy, can filter by domain name |
+| Logs | On the VM | Azure Monitor, once diagnostics are on |
+
+Swapping it later is a small change. Azure Firewall's subnet is already reserved, and the spokes only know the gateway by one address, `outboundGatewayIp`.
 
 **Prod storage is zone-redundant, dev and test aren't.** ZRS costs more, and I don't see a reason to pay for it on data nobody would miss.
 
@@ -104,6 +117,8 @@ az deployment sub what-if \
   --location eastus2 \
   --template-file platform/logging/main.bicep
 
+export GATEWAY_SSH_PUBLIC_KEY="$(cat ~/.ssh/id_ed25519.pub)"
+
 az deployment sub what-if \
   --location eastus2 \
   --template-file platform/connectivity/main.bicep \
@@ -119,13 +134,14 @@ az deployment sub what-if \
 
 Deploy connectivity before orders, because orders connects to the hub and uses its DNS zones. If the hub is in a different subscription, set `hubSubscriptionId`. Whoever deploys orders also needs rights on the hub to add the peering and DNS links.
 
-The group ID comes from an environment variable so it never ends up in the repo.
+The group ID and SSH key come from environment variables so they never end up in the repo.
 
-GitHub Actions compiles every template and parameter file on each pull request. It doesn't sign in to Azure or deploy anything.
+GitHub Actions compiles every template and parameter file on each pull request, and checks the gateway's firewall rules for syntax errors. It doesn't sign in to Azure or deploy anything.
 
 ## What's missing
 
-- **Firewall, VPN and Bastion.** The hub has room for them, but there's no outbound filtering and no private way in for admins yet.
+- **VPN and Bastion.** The hub has room for them, but there's no private way in for admins yet. Until then, the gateway is managed with Azure's Run Command.
+- **A second gateway.** One VM is a single point of failure. Two behind an internal load balancer would fix that.
 - **Diagnostic settings.** The workspace exists, but nothing sends logs to it yet.
 - **Key Vault purge protection**, which prod should have.
 - **Subscription placement.** Moving subscriptions into the right management group is still a manual step.

@@ -16,6 +16,9 @@ param addressPrefix string
 @description('ID of the hub network to peer with.')
 param hubVnetId string
 
+@description('Private address of the hub gateway that handles internet traffic.')
+param outboundGatewayIp string
+
 @description('Tags for the network.')
 param tags object
 
@@ -30,6 +33,26 @@ resource appNsg 'Microsoft.Network/networkSecurityGroups@2024-10-01' = {
   tags: tags
   properties: {
     securityRules: []
+  }
+}
+
+// Everything headed for the internet goes to the hub first.
+resource appRoutes 'Microsoft.Network/routeTables@2024-10-01' = {
+  name: 'rt-app-${suffix}'
+  location: location
+  tags: tags
+  properties: {
+    disableBgpRoutePropagation: true
+    routes: [
+      {
+        name: 'internet-via-hub'
+        properties: {
+          addressPrefix: '0.0.0.0/0'
+          nextHopType: 'VirtualAppliance'
+          nextHopIpAddress: outboundGatewayIp
+        }
+      }
+    ]
   }
 }
 
@@ -89,6 +112,9 @@ resource spoke 'Microsoft.Network/virtualNetworks@2024-10-01' = {
           networkSecurityGroup: {
             id: appNsg.id
           }
+          routeTable: {
+            id: appRoutes.id
+          }
         }
       }
       {
@@ -119,7 +145,7 @@ resource peering 'Microsoft.Network/virtualNetworks/virtualNetworkPeerings@2024-
       id: hubVnetId
     }
     allowVirtualNetworkAccess: true
-    // Lets a firewall in the hub pass traffic on to this spoke later.
+    // Replies from the internet come back through the hub gateway, so this has to be on.
     allowForwardedTraffic: true
     allowGatewayTransit: false
     useRemoteGateways: false

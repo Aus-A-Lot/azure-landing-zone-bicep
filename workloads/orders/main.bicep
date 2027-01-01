@@ -32,6 +32,9 @@ param hubResourceGroupName string
 @description('Name of the hub network.')
 param hubVnetName string
 
+@description('Private address of the hub gateway that handles internet traffic.')
+param outboundGatewayIp string
+
 var tags = {
   environment: environmentName
   workload: 'orders'
@@ -114,6 +117,7 @@ module network '../../modules/spoke-network.bicep' = {
     location: location
     addressPrefix: addressPrefix
     hubVnetId: hub.id
+    outboundGatewayIp: outboundGatewayIp
     tags: tags
   }
 }
