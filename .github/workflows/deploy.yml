@@ -1,0 +1,59 @@
+# Platform first, then orders through dev, test and prod. Each step waits for the last.
+# Skipped until AZURE_ENABLED is set to true. See docs/pipeline.md.
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.bicep'
+      - '**.bicepparam'
+      - platform/connectivity/gateway/**
+      - scripts/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+# One deployment at a time, and never cancel one halfway.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  platform:
+    if: vars.AZURE_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/run-stacks.yml
+    with:
+      environment: platform
+      action: deploy
+      parts: management-groups policy logging connectivity
+    secrets: inherit
+
+  orders-dev:
+    needs: platform
+    uses: ./.github/workflows/run-stacks.yml
+    with:
+      environment: dev
+      action: deploy
+      parts: orders-dev
+    secrets: inherit
+
+  orders-test:
+    needs: orders-dev
+    uses: ./.github/workflows/run-stacks.yml
+    with:
+      environment: test
+      action: deploy
+      parts: orders-test
+    secrets: inherit
+
+  orders-prod:
+    needs: orders-test
+    uses: ./.github/workflows/run-stacks.yml
+    with:
+      environment: prod
+      action: deploy
+      parts: orders-prod
+    secrets: inherit

@@ -1,0 +1,38 @@
+# Shows what a pull request would change in Azure. Uses a read-only identity.
+# Skipped until AZURE_ENABLED is set to true. See docs/pipeline.md.
+name: preview
+
+on:
+  pull_request:
+    paths:
+      - '**.bicep'
+      - '**.bicepparam'
+      - platform/connectivity/gateway/**
+      - scripts/**
+      - .github/workflows/**
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  preview:
+    # Pull requests from forks never get near Azure.
+    if: vars.AZURE_ENABLED == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - management-groups
+          - policy
+          - logging
+          - connectivity
+          - orders-dev
+          - orders-test
+          - orders-prod
+    uses: ./.github/workflows/run-stacks.yml
+    with:
+      environment: preview
+      action: preview
+      parts: ${{ matrix.part }}
+    secrets: inherit

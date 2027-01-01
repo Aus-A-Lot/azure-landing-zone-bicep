@@ -16,10 +16,10 @@ jobs:
       ORDERS_DEVELOPERS_GROUP_ID: 00000000-0000-0000-0000-000000000000
       GATEWAY_SSH_PUBLIC_KEY: ssh-ed25519 placeholder
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Get the current Bicep
-        run: az bicep install && az bicep version
+      - name: Install Bicep
+        run: az bicep install --version v0.49.2
 
       # Compiles only. There is no Azure sign-in here and nothing gets deployed.
       - name: Build every template
@@ -41,3 +41,6 @@ jobs:
           sudo apt-get install -y -qq nftables > /dev/null
           sed 's|__SPOKE_RANGE__|10.1.0.0/16|' platform/connectivity/gateway/nftables.conf > /tmp/nftables.conf
           sudo nft --check --file /tmp/nftables.conf
+
+      - name: Check the deploy script
+        run: shellcheck scripts/*.sh

@@ -1,0 +1,49 @@
+# Shared by the preview and deploy workflows, so signing in lives in one place.
+name: run-stacks
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: GitHub environment to run in. It decides which Azure identity gets used.
+        required: true
+        type: string
+      action:
+        description: preview or deploy
+        required: true
+        type: string
+      parts:
+        description: Parts of the landing zone to run, in order, separated by spaces
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      ORDERS_DEVELOPERS_GROUP_ID: ${{ secrets.ORDERS_DEVELOPERS_GROUP_ID }}
+      GATEWAY_SSH_PUBLIC_KEY: ${{ vars.GATEWAY_SSH_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # No password or client secret. Azure trusts a short-lived token from GitHub.
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - run: az bicep install --version v0.49.2
+
+      - name: Run
+        env:
+          ACTION: ${{ inputs.action }}
+          PARTS: ${{ inputs.parts }}
+        run: |
+          read -ra parts <<< "$PARTS"
+          ./scripts/deploy.sh "$ACTION" "${parts[@]}"

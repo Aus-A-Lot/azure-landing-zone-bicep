@@ -98,45 +98,27 @@ Swapping it later is a small change. Azure Firewall's subnet is already reserved
 
 You need the Azure CLI, Bicep 0.48.1 or later, and a top-level management group called `mg-seallamas` (or change `rootName`). Creating management groups and assigning policy takes high-level permissions, so use a test tenant.
 
-Start with the management groups, then policy:
+Everything goes through one script. `preview` shows what would change, and `deploy` makes the change. Logging, connectivity and the workloads go to whichever subscription you're signed in to, so check that first.
 
 ```bash
-az deployment mg what-if \
-  --management-group-id mg-seallamas \
-  --location eastus2 \
-  --template-file platform/management-groups/main.bicep \
-  --parameters platform/management-groups/main.bicepparam
-```
-
-Read the what-if output, then swap `what-if` for `create`. Policy works the same way from `platform/policy`.
-
-Logging and the workloads go to whichever subscription you're signed in to, so check that first with `az account show`:
-
-```bash
-az deployment sub what-if \
-  --location eastus2 \
-  --template-file platform/logging/main.bicep
+az account show
 
 export GATEWAY_SSH_PUBLIC_KEY="$(cat ~/.ssh/id_ed25519.pub)"
-
-az deployment sub what-if \
-  --location eastus2 \
-  --template-file platform/connectivity/main.bicep \
-  --parameters platform/connectivity/main.bicepparam
-
 export ORDERS_DEVELOPERS_GROUP_ID=$(az ad group show --group sg-orders-developers --query id --output tsv)
 
-az deployment sub what-if \
-  --location eastus2 \
-  --template-file workloads/orders/main.bicep \
-  --parameters workloads/orders/dev.bicepparam
+./scripts/deploy.sh preview management-groups
+./scripts/deploy.sh deploy management-groups
 ```
+
+Then do the same for `policy`, `logging`, `connectivity` and `orders-dev`, in that order.
 
 Deploy connectivity before orders, because orders connects to the hub and uses its DNS zones. If the hub is in a different subscription, set `hubSubscriptionId`. Whoever deploys orders also needs rights on the hub to add the peering and DNS links.
 
 The group ID and SSH key come from environment variables so they never end up in the repo.
 
-GitHub Actions compiles every template and parameter file on each pull request, and checks the gateway's firewall rules for syntax errors. It doesn't sign in to Azure or deploy anything.
+GitHub Actions compiles every template and parameter file on each pull request, and checks the gateway's firewall rules for syntax errors. That check never signs in to Azure.
+
+There's also a pipeline that previews changes on a pull request and deploys them after a merge, from dev to test to prod with approvals. It signs in without a stored password. It's switched off here because this repo isn't connected to a tenant. [docs/pipeline.md](docs/pipeline.md) covers how it works and how to turn it on.
 
 ## What's missing
 
@@ -145,4 +127,4 @@ GitHub Actions compiles every template and parameter file on each pull request, 
 - **Diagnostic settings.** The workspace exists, but nothing sends logs to it yet.
 - **Key Vault purge protection**, which prod should have.
 - **Subscription placement.** Moving subscriptions into the right management group is still a manual step.
-- **A deployment pipeline**, with OIDC sign-in, what-if on pull requests and an approval before prod.
+- **A real pipeline run.** The pipeline is written, but it hasn't been run against Azure.
