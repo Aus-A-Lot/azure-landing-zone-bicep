@@ -12,6 +12,10 @@ on:
         description: preview or deploy
         required: true
         type: string
+      subscription:
+        description: Name of the secret that holds the subscription ID to use
+        required: true
+        type: string
       parts:
         description: Parts of the landing zone to run, in order, separated by spaces
         required: true
@@ -27,6 +31,7 @@ jobs:
     environment: ${{ inputs.environment }}
     env:
       ORDERS_DEVELOPERS_GROUP_ID: ${{ secrets.ORDERS_DEVELOPERS_GROUP_ID }}
+      PLATFORM_SUBSCRIPTION_ID: ${{ secrets.PLATFORM_SUBSCRIPTION_ID }}
       GATEWAY_SSH_PUBLIC_KEY: ${{ vars.GATEWAY_SSH_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,7 +41,7 @@ jobs:
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          subscription-id: ${{ secrets[inputs.subscription] }}
 
       - run: az bicep install --version v0.49.2
 

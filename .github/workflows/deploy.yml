@@ -28,6 +28,7 @@ jobs:
     with:
       environment: platform
       action: deploy
+      subscription: PLATFORM_SUBSCRIPTION_ID
       parts: management-groups policy logging connectivity
     secrets: inherit
 
@@ -37,6 +38,7 @@ jobs:
     with:
       environment: dev
       action: deploy
+      subscription: DEV_SUBSCRIPTION_ID
       parts: orders-dev
     secrets: inherit
 
@@ -46,6 +48,7 @@ jobs:
     with:
       environment: test
       action: deploy
+      subscription: TEST_SUBSCRIPTION_ID
       parts: orders-test
     secrets: inherit
 
@@ -55,5 +58,6 @@ jobs:
     with:
       environment: prod
       action: deploy
+      subscription: PROD_SUBSCRIPTION_ID
       parts: orders-prod
     secrets: inherit

@@ -12,9 +12,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      # Placeholders so the parameter files compile. Not a real group or key.
+      # Placeholders so the parameter files compile. None of these are real.
       ORDERS_DEVELOPERS_GROUP_ID: 00000000-0000-0000-0000-000000000000
       GATEWAY_SSH_PUBLIC_KEY: ssh-ed25519 placeholder
+      PLATFORM_SUBSCRIPTION_ID: 00000000-0000-0000-0000-000000000000
+      DEV_SUBSCRIPTION_ID: 00000000-0000-0000-0000-000000000000
+      TEST_SUBSCRIPTION_ID: 00000000-0000-0000-0000-000000000000
+      PROD_SUBSCRIPTION_ID: 00000000-0000-0000-0000-000000000000
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

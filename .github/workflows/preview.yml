@@ -22,17 +22,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part:
-          - management-groups
-          - policy
-          - logging
-          - connectivity
-          - orders-dev
-          - orders-test
-          - orders-prod
+        include:
+          - part: management-groups
+            subscription: PLATFORM_SUBSCRIPTION_ID
+          - part: policy
+            subscription: PLATFORM_SUBSCRIPTION_ID
+          - part: logging
+            subscription: PLATFORM_SUBSCRIPTION_ID
+          - part: connectivity
+            subscription: PLATFORM_SUBSCRIPTION_ID
+          - part: orders-dev
+            subscription: DEV_SUBSCRIPTION_ID
+          - part: orders-test
+            subscription: TEST_SUBSCRIPTION_ID
+          - part: orders-prod
+            subscription: PROD_SUBSCRIPTION_ID
     uses: ./.github/workflows/run-stacks.yml
     with:
       environment: preview
       action: preview
+      subscription: ${{ matrix.subscription }}
       parts: ${{ matrix.part }}
     secrets: inherit
