@@ -15,7 +15,7 @@ There are five user-assigned managed identities, one for each GitHub environment
 | Identity | What it can do | Where |
 | --- | --- | --- |
 | `preview` | Read, and run what-if | Everything under SeaLlamas |
-| `platform` | Create and change resources and policy. Can only hand out Contributor | Everything under SeaLlamas |
+| `platform` | Create and change resources and policy. Can only hand out Tag Contributor | Everything under SeaLlamas |
 | `dev` | Create and change resources. Can only hand out the four roles orders uses | Dev subscription |
 | `test` | Same as dev | Test subscription |
 | `prod` | Same as dev | Prod subscription |
