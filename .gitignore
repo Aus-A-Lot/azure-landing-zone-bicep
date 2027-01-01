@@ -1,0 +1,17 @@
+# Files Bicep generates when it compiles. The .bicep files are the originals.
+main.json
+*.parameters.json
+
+# Local environment settings and credentials.
+.env
+.env.*
+!.env.example
+
+# Keep tenant-specific Bicep parameters in local-only files.
+*.local.bicepparam
+
+# Private key / certificate material (public keys and certificates can be tracked separately).
+*.key
+*.pfx
+*.p12
+*.pem

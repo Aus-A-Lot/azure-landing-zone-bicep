@@ -1,0 +1,36 @@
+name: bicep-check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # Placeholder so the parameter files compile. Not a real group.
+      ORDERS_DEVELOPERS_GROUP_ID: 00000000-0000-0000-0000-000000000000
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get the current Bicep
+        run: az bicep install && az bicep version
+
+      # Compiles only. There is no Azure sign-in here and nothing gets deployed.
+      - name: Build every template
+        run: |
+          find . -name '*.bicep' -print0 | while IFS= read -r -d '' f; do
+            echo "$f"
+            az bicep build --file "$f" --stdout > /dev/null || exit 1
+          done
+
+      - name: Build every parameter file
+        run: |
+          find . -name '*.bicepparam' -print0 | while IFS= read -r -d '' f; do
+            echo "$f"
+            az bicep build-params --file "$f" --stdout > /dev/null || exit 1
+          done
