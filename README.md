@@ -2,7 +2,7 @@
 
 This is the Azure landing zone for SeaLlamas, a company I made up. It covers the management group tree, the policies that sit on top of it, central logging, a hub and spoke network, and one workload (an orders app) in dev, test and prod.
 
-I wrote it the way I'd want to inherit it: small files, plain names, and one place to look for each thing. The code comes out of a private lab where I work through Azure governance. This public copy has no subscription or tenant IDs in it.
+I wrote it the way I'd want to inherit it: small files, plain names, and one place to look for each thing. The code comes out of a private lab where I work through Azure governance. This public copy has no subscription or tenant IDs in it. It's a proof of concept: everything compiles and passes its checks, but this copy isn't deployed anywhere.
 
 ## Management groups
 
@@ -57,14 +57,33 @@ flowchart LR
     app -->|80 and 443| gw[Linux gateway in the hub]
 ```
 
-| Network | Range |
-| --- | --- |
-| Hub | `10.0.0.0/22` |
-| Orders dev | `10.1.0.0/24` |
-| Orders test | `10.1.1.0/24` |
-| Orders prod | `10.1.2.0/24` |
+### Address plan
 
-Each workload gets its own block inside `10.0.0.0/8`, so nothing overlaps when a new spoke gets peered.
+| Network | Subnet | Range | What it's for |
+| --- | --- | --- | --- |
+| **Hub** `10.0.0.0/22` | `AzureFirewallSubnet` | `10.0.0.0/26` | Reserved |
+| | `GatewaySubnet` | `10.0.0.64/27` | Reserved for VPN |
+| | `AzureBastionSubnet` | `10.0.0.128/26` | Reserved |
+| | `snet-linux-gateway` | `10.0.0.192/27` | Linux gateway, at `10.0.0.196` |
+| **Orders dev** `10.1.0.0/24` | `snet-app` | `10.1.0.0/26` | The app |
+| | `snet-private-endpoints` | `10.1.0.64/26` | Storage and Key Vault |
+| **Orders test** `10.1.1.0/24` | `snet-app` | `10.1.1.0/26` | The app |
+| | `snet-private-endpoints` | `10.1.1.64/26` | Storage and Key Vault |
+| **Orders prod** `10.1.2.0/24` | `snet-app` | `10.1.2.0/26` | The app |
+| | `snet-private-endpoints` | `10.1.2.64/26` | Storage and Key Vault |
+
+All spokes come out of `10.1.0.0/16`, so the next one would be `10.1.3.0/24`. The gateway accepts that whole range, which means a new spoke doesn't need a rule change. Each spoke uses half of its `/24` and keeps the rest for later, and the hub still has most of its `/22` free.
+
+### Who can talk to what
+
+| From | To | Allowed? | What decides it |
+| --- | --- | --- | --- |
+| App | Its own storage and Key Vault | Yes, on 443 | NSG on the private endpoint subnet |
+| App | Internet | Yes, on 80 and 443 | Route table sends it to the gateway, which checks it |
+| App | Internet, any other port | No | NSG on the gateway subnet, then nftables |
+| Dev | Test or prod | No | No route between spokes, and the gateway drops private addresses |
+| Hub | Storage and Key Vault | No | NSG on the private endpoint subnet |
+| Internet | Anything in here | No | NSG on the gateway subnet, and public access is off |
 
 ## What's in here
 
@@ -113,7 +132,7 @@ Swapping it later is a small change. Azure Firewall's subnet is already reserved
 
 ## Deploying it
 
-You need the Azure CLI, Bicep 0.48.1 or later, and a top-level management group called `mg-seallamas` (or change `rootName`). Creating management groups and assigning policy takes high-level permissions, so use a test tenant.
+You need Azure CLI 2.76 or later, Bicep 0.48.1 or later, and a top-level management group called `mg-seallamas` (or change `rootName`). Creating management groups and assigning policy takes high-level permissions, so use a test tenant.
 
 Everything goes through one script. `preview` shows what would change, and `deploy` makes the change. Logging, connectivity and the workloads go to whichever subscription you're signed in to, so check that first.
 
