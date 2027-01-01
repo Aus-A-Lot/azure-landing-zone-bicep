@@ -51,6 +51,7 @@ var roles = {
   reader: 'acdd72a7-3385-48ef-bd42-f606fba81ae7'
   contributor: 'b24988ac-6180-42a0-ab88-20f7382dd24c'
   policyContributor: '36243c78-bf99-498c-9df9-86d9f8d28608'
+  tagContributor: '4a9ae827-6dc8-4573-8ac7-8239d42aa03f'
   accessAdministrator: 'f58310d9-a9f6-439a-9e8d-f62e7b41a168'
   blobDataContributor: 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
   keyVaultSecretsUser: '4633458b-17de-408a-b874-0445c86b69e6'
@@ -132,13 +133,13 @@ module platformPolicy './modules/group-role.bicep' = {
   }
 }
 
-// The tag policy's own identity needs Contributor, so that's the only role this one can hand out.
+// The tag policy's own identity needs Tag Contributor, so that's the only role this one can hand out.
 module platformAccess './modules/group-role.bicep' = {
   params: {
     principalId: identities[1].outputs.principalId
     roleDefinitionId: tenantResourceId('Microsoft.Authorization/roleDefinitions', roles.accessAdministrator)
     assignableRoleIds: [
-      roles.contributor
+      roles.tagContributor
     ]
   }
 }

@@ -90,13 +90,28 @@ All spokes come out of `10.1.0.0/16`, so the next one would be `10.1.3.0/24`. Th
 | Folder | Deploys at | What it does |
 | --- | --- | --- |
 | `platform/management-groups` | Management group | Builds the tree above |
-| `platform/policy` | Management group | Keeps resources in approved regions, copies a missing `owner` tag from the resource group |
+| `platform/policy` | Management group | Keeps resources in approved regions. Copies a missing `owner` tag from the resource group, using a custom policy |
 | `platform/pipeline-identities` | Management group | The managed identities GitHub signs in with, and what each one can do |
 | `platform/logging` | Subscription | Log Analytics workspace with a daily ingestion cap |
 | `platform/connectivity` | Subscription | Hub network, the Linux gateway and the private DNS zones every spoke shares |
 | `modules` | Used by the others | Spoke network and private endpoint, written so any team can use them |
 | `workloads/orders` | Subscription | Storage, Key Vault, a managed identity, its own spoke and access for the dev team |
 | `workloads/payroll` | Subscription | Only a resource group so far. It shows where a second team would start |
+
+## Practices
+
+These are the rules I hold this environment to, and the ones I'd bring to a team.
+
+| Practice | What it looks like here |
+| --- | --- |
+| Least privilege | Each identity gets the smallest role that does its job. The tag policy can only change tags, and dev's pipeline identity has no rights in the prod subscription |
+| No stored passwords | Managed identities for the app, OIDC for the pipeline, and shared keys turned off on storage |
+| Private by default | No public access to storage or Key Vault, and outbound traffic is limited to web ports |
+| Policy at the top | Region and tag rules are set once at the SeaLlamas level, and everything below inherits them |
+| Separate environments | Dev, test and prod each have their own network, identity and parameter file |
+| Everything in code | No settings that only exist in the portal. One script deploys it, from a laptop or the pipeline |
+| Small, reviewed changes | One pull request per change, saying what it does, what to watch for and what was tested |
+| Known gaps are written down | See [What's missing](#whats-missing) |
 
 ## Why it's built this way
 
@@ -137,7 +152,7 @@ Swapping it later is a small change. Azure Firewall's subnet is already reserved
 
 **Prod storage is zone-redundant, dev and test aren't.** ZRS costs more, and I don't see a reason to pay for it on data nobody would miss.
 
-**The tag policy's identity has Contributor.** That's the part I like least. It's the role Microsoft's built-in policy asks for, but it's a lot of access for copying a tag. At a bigger company I'd look at a custom policy with Tag Contributor instead.
+**The tag policy can only touch tags.** It needs an identity, because it changes resources instead of just checking them. Microsoft's built-in version asks for Contributor, which is a lot of access for copying a tag. If that identity were ever misused, it could change or delete almost anything. Built-in policies can't be edited, so this is my own copy of the same rule, and its identity has Tag Contributor. The cost is that I have to keep it up to date, where Microsoft would do that for theirs.
 
 **Logs stop at 1 GB a day.** That's a cost guardrail, and it suits a small environment. The catch is that once you hit the cap you stop collecting, so a real production workspace should have a higher number and an alert before it gets there.
 
