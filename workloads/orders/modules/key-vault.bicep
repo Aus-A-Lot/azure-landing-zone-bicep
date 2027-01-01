@@ -7,6 +7,14 @@ param environmentName string
 @description('ID of the app identity that reads secrets.')
 param principalId string
 
+@description('Stop anyone from permanently deleting the vault or its secrets early. Cannot be turned off once it is on.')
+param purgeProtection bool
+
+@description('Days a deleted vault or secret can still be recovered. Cannot be changed after the vault is created.')
+@minValue(7)
+@maxValue(90)
+param recoveryDays int
+
 @description('Tags for the key vault.')
 param tags object
 
@@ -25,7 +33,9 @@ resource vault 'Microsoft.KeyVault/vaults@2026-02-01' = {
     }
     enableRbacAuthorization: true
     enableSoftDelete: true
-    softDeleteRetentionInDays: 7
+    softDeleteRetentionInDays: recoveryDays
+    // Azure only accepts true here, so leave it out instead of sending false.
+    enablePurgeProtection: purgeProtection ? true : null
     publicNetworkAccess: 'Disabled'
   }
 }

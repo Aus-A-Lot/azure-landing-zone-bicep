@@ -133,6 +133,8 @@ I used managed identities over app registrations because they can live in Bicep 
 
 **Storage and Key Vault have no public access.** The only way in is a private endpoint, and only the app subnet can reach those, on 443. The cost is convenience: you can't browse the data from a laptop until there's a VPN or Bastion in place.
 
+**Nobody can permanently delete prod's secrets early.** Purge protection is on for the prod vault, so anything deleted can be recovered for 90 days, and no role can skip that wait. Dev and test leave it off with a 7-day window, because there it mostly gets in the way of tearing things down and rebuilding. It's a one-way switch, so turn it on deliberately.
+
 **DNS zones live in the hub, not in each workload.** If every team made its own copy of the same private zone, they'd end up with different answers for the same kind of name. One set, owned by the network team, avoids that.
 
 **Spokes can't talk to each other.** Dev can't reach prod even though both connect to the same hub. Peering doesn't pass traffic between spokes by itself, and the gateway drops anything headed for a private address.
@@ -188,6 +190,5 @@ There's also a pipeline that previews changes on a pull request and deploys them
 - **VPN and Bastion.** The hub has room for them, but there's no private way in for admins yet. Until then, the gateway is managed with Azure's Run Command.
 - **A second gateway.** One VM is a single point of failure. Two behind an internal load balancer would fix that.
 - **Diagnostic settings.** The workspace exists, but nothing sends logs to it yet.
-- **Key Vault purge protection**, which prod should have.
 - **Subscription placement.** Moving subscriptions into the right management group is still a manual step.
 - **A real pipeline run.** The pipeline is written, but it hasn't been run against Azure.

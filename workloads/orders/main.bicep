@@ -20,6 +20,12 @@ param developersGroupId string
 @description('Role the developers get in this environment.')
 param developersRole string
 
+@description('Stop anyone from permanently deleting the key vault early. Cannot be undone.')
+param keyVaultPurgeProtection bool
+
+@description('Days a deleted key vault or secret can still be recovered.')
+param keyVaultRecoveryDays int
+
 @description('Address range for the orders network in this environment.')
 param addressPrefix string
 
@@ -104,6 +110,8 @@ module keyVault './modules/key-vault.bicep' = {
   params: {
     location: location
     environmentName: environmentName
+    purgeProtection: keyVaultPurgeProtection
+    recoveryDays: keyVaultRecoveryDays
     principalId: appIdentity.outputs.principalId
     tags: tags
   }
