@@ -2,7 +2,7 @@
 
 This is the Azure landing zone for SeaLlamas, a company I made up. It covers the management group tree, the policies that sit on top of it, central logging, a hub and spoke network, and one workload (an orders app) in dev, test and prod.
 
-I wrote it the way I'd want to inherit it: small files, plain names, and one place to look for each thing. The code comes out of a private lab where I work through Azure governance. This public copy has no subscription or tenant IDs in it. It's a proof of concept: everything compiles and passes its checks, but this copy isn't deployed anywhere.
+I wrote it the way I'd want to inherit it: small files, plain names, and one place to look for each thing. The code comes out of a private lab where I work through Azure governance. 
 
 ## Management groups
 
