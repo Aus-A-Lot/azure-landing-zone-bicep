@@ -202,6 +202,36 @@ resource spokeConnectorRole 'Microsoft.Authorization/roleDefinitions@2022-04-01'
   }
 }
 
+// Lets a workload point its logs at the central workspace. It can't read what's in there.
+// sharedKeys is what Azure checks before it lets a resource send logs to a workspace.
+resource logSenderRole 'Microsoft.Authorization/roleDefinitions@2022-04-01' = {
+  name: guid(managementGroup().id, 'log-sender')
+  properties: {
+    roleName: 'SeaLlamas log sender'
+    description: 'Send resource logs to the central workspace. Does not allow running queries.'
+    type: 'CustomRole'
+    permissions: [
+      {
+        actions: [
+          'Microsoft.OperationalInsights/workspaces/read'
+          'Microsoft.OperationalInsights/workspaces/sharedKeys/action'
+        ]
+      }
+    ]
+    assignableScopes: [
+      managementGroup().id
+    ]
+  }
+}
+
+module workloadLogAccess './modules/subscription-role.bicep' = [for (workload, i) in workloads: {
+  scope: subscription(platformSubscriptionId)
+  params: {
+    principalId: identities[firstWorkload + i].outputs.principalId
+    roleDefinitionId: logSenderRole.id
+  }
+}]
+
 module workloadHubAccess './modules/subscription-role.bicep' = [for (workload, i) in workloads: {
   scope: subscription(platformSubscriptionId)
   params: {

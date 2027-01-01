@@ -12,3 +12,5 @@ param hubSubscriptionId = readEnvironmentVariable('PLATFORM_SUBSCRIPTION_ID')
 param hubResourceGroupName = 'rg-hub-prod-eastus2-001'
 param hubVnetName = 'vnet-hub-prod-eastus2-001'
 param outboundGatewayIp = '10.0.0.196'
+param logResourceGroupName = 'rg-logging-prod-eastus2-001'
+param logWorkspaceName = 'log-platform-prod-eastus2-001'

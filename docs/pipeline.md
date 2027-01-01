@@ -20,7 +20,7 @@ There are five user-assigned managed identities, one for each GitHub environment
 | `test` | Same as dev | Test subscription |
 | `prod` | Same as dev | Prod subscription |
 
-Dev, test and prod can also connect a spoke to the hub, through a custom role that only covers peering and private DNS.
+Dev, test and prod also get two small custom roles in the platform subscription. One connects a spoke to the hub, and only covers peering and private DNS. The other sends logs to the central workspace, without being able to query it.
 
 **Why managed identities and not app registrations?** You can define them in Bicep with everything else, and nobody can add a password to one later.
 

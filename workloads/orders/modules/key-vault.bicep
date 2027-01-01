@@ -15,6 +15,9 @@ param purgeProtection bool
 @maxValue(90)
 param recoveryDays int
 
+@description('ID of the central Log Analytics workspace.')
+param logWorkspaceId string
+
 @description('Tags for the key vault.')
 param tags object
 
@@ -47,6 +50,21 @@ resource secretsAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
     principalId: principalId
     principalType: 'ServicePrincipal'
     roleDefinitionId: roleId
+  }
+}
+
+// Who read or changed a secret, and who was refused.
+resource logs 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
+  scope: vault
+  name: 'send-to-central-logs'
+  properties: {
+    workspaceId: logWorkspaceId
+    logs: [
+      {
+        categoryGroup: 'audit'
+        enabled: true
+      }
+    ]
   }
 }
 

@@ -11,6 +11,9 @@ param environmentName string
 ])
 param storageSku string
 
+@description('ID of the central Log Analytics workspace.')
+param logWorkspaceId string
+
 @description('Tags for the storage account.')
 param tags object
 
@@ -28,6 +31,25 @@ resource storage 'Microsoft.Storage/storageAccounts@2025-08-01' = {
     minimumTlsVersion: 'TLS1_2'
     supportsHttpsTrafficOnly: true
     publicNetworkAccess: 'Disabled'
+  }
+
+  resource blobs 'blobServices' existing = {
+    name: 'default'
+  }
+}
+
+// Who read, wrote or deleted a file.
+resource logs 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
+  scope: storage::blobs
+  name: 'send-to-central-logs'
+  properties: {
+    workspaceId: logWorkspaceId
+    logs: [
+      {
+        categoryGroup: 'audit'
+        enabled: true
+      }
+    ]
   }
 }
 
