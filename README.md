@@ -24,20 +24,37 @@ Corp is for internal apps, Online is for anything facing the internet. This is c
 
 ## Network
 
+One hub in the middle, and a separate spoke for each environment. The spokes connect to the hub and never to each other.
+
+```mermaid
+flowchart TD
+    net([Internet])
+    subgraph hub["Hub 10.0.0.0/22"]
+        gw[Linux gateway]
+        dns[Private DNS zones]
+        reserved[Reserved: firewall, VPN, Bastion]
+    end
+    dev["Orders dev<br/>10.1.0.0/24"]
+    test["Orders test<br/>10.1.1.0/24"]
+    prod["Orders prod<br/>10.1.2.0/24"]
+    net ---|outbound web traffic only| gw
+    hub <-->|peering| dev
+    hub <-->|peering| test
+    hub <-->|peering| prod
+```
+
+Every spoke looks the same inside:
+
 ```mermaid
 flowchart LR
-    subgraph hub[Hub 10.0.0.0/22]
-        gw[Linux gateway]
-        reserved[Space for firewall, VPN and Bastion]
-        dns[Private DNS zones]
+    subgraph spoke["Orders spoke"]
+        app[App subnet]
+        pe[Private endpoint subnet]
     end
-    subgraph spoke[Orders spoke, one per environment]
-        app[App subnet] -->|443 only| pe[Private endpoints]
-    end
-    hub <-->|peering| spoke
-    app -->|80 and 443| gw --> net[Internet]
-    pe --> st[Storage]
-    pe --> kv[Key Vault]
+    app -->|443| pe
+    pe --> st[(Storage)]
+    pe --> kv[(Key Vault)]
+    app -->|80 and 443| gw[Linux gateway in the hub]
 ```
 
 | Network | Range |
