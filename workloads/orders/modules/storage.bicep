@@ -27,7 +27,9 @@ resource storage 'Microsoft.Storage/storageAccounts@2025-08-01' = {
     allowSharedKeyAccess: false
     minimumTlsVersion: 'TLS1_2'
     supportsHttpsTrafficOnly: true
+    publicNetworkAccess: 'Disabled'
   }
 }
 
+output id string = storage.id
 output name string = storage.name

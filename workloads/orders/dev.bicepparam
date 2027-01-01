@@ -5,3 +5,6 @@ param environmentName = 'dev'
 param storageSku = 'Standard_LRS'
 param developersGroupId = readEnvironmentVariable('ORDERS_DEVELOPERS_GROUP_ID')
 param developersRole = 'Contributor'
+param addressPrefix = '10.1.0.0/24'
+param hubResourceGroupName = 'rg-hub-prod-eastus2-001'
+param hubVnetName = 'vnet-hub-prod-eastus2-001'
